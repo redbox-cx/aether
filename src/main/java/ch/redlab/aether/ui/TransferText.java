@@ -56,6 +56,11 @@ final class TransferText {
             value /= 1024;
             unit++;
         }
+        // 1 048 575 B are 1023.999 KiB and would be shown rounded as "1024.0 KiB": use the next unit instead.
+        if (Math.round(value * 10) >= 1024 * 10 && unit < UNITS.length - 1) {
+            value /= 1024;
+            unit++;
+        }
         return String.format(Locale.ROOT, "%.1f %s", value, UNITS[unit]);
     }
 
