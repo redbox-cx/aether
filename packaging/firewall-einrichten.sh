@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Richtet die ufw-Regeln fuer Aether ein (einmalig, mit sudo).
-# UDP 47800 = Geraeteerkennung, TCP 47801 = Dateiuebertragung. Nur aus dem LAN.
-# Aufruf:  sudo ./firewall-einrichten.sh [Netz ...]
-#   ohne Angabe: alle privaten Netze (192.168.0.0/16, 172.16.0.0/12, 10.0.0.0/8)
-#   Beispiel:    sudo ./firewall-einrichten.sh 192.168.1.0/24
+# Sets up the ufw rules for Aether (once, with sudo).
+# UDP 47800 = device discovery, TCP 47801 = file transfer. Only from the LAN.
+# Usage:  sudo ./firewall-einrichten.sh [network ...]
+#   without arguments: all private networks (192.168.0.0/16, 172.16.0.0/12, 10.0.0.0/8)
+#   example:           sudo ./firewall-einrichten.sh 192.168.1.0/24
 set -euo pipefail
 
 if [[ $EUID -ne 0 ]]; then

@@ -1,5 +1,5 @@
-# Richtet die Firewall-Regeln fuer Aether ein (einmalig, PowerShell als Administrator).
-# UDP 47800 = Geraeteerkennung, TCP 47801 = Dateiuebertragung. Nur Profil "Privat".
+# Sets up the firewall rules for Aether (once, PowerShell as administrator).
+# UDP 47800 = device discovery, TCP 47801 = file transfer. Profile "Private" only.
 $ErrorActionPreference = 'Stop'
 $regeln = @(
     @{ Name = 'Aether Discovery'; Protokoll = 'UDP'; Port = 47800 },
