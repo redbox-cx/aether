@@ -18,6 +18,25 @@ mvn javafx:run
 
 Tests: `mvn test`
 
+## Installation (Windows)
+
+The installer ships its own Java runtime, Java does not need to be installed.
+
+1. **Build the installer** (build machine with JDK 25, Maven 3.9+ and WiX Toolset), in the repository folder:
+   ```
+   powershell -ExecutionPolicy Bypass -File packaging\build-installer.ps1
+   ```
+   Result: `target\installer\Aether-1.0.0.exe` plus `firewall-einrichten.ps1`.
+   Options: `-Typ msi` or `-Typ app-image` (no WiX needed), `-Version 1.2.0`.
+2. **Install**: run `Aether-1.0.0.exe` (per-user install, no admin rights needed; creates a start menu entry and a desktop shortcut).
+3. **Firewall** (once per computer): open PowerShell **as administrator** and run
+   ```
+   powershell -ExecutionPolicy Bypass -File firewall-einrichten.ps1
+   ```
+   This allows UDP 47800 (device discovery) and TCP 47801 (transfer) inbound, for the profile "Private" only.
+4. **Network profile**: the network must be set to **Private** (Settings → Network & Internet → Wi-Fi/Ethernet → network properties → "Private network").
+   On a "Public" network the rules do not apply and devices will not find each other.
+
 ## Structure
 
 | Package    | Purpose                                            |
