@@ -1,0 +1,103 @@
+# On a tag v*, builds the Windows installer (.exe) and the Debian package (.deb)
+# and attaches both, together with the firewall scripts, to a GitHub release.
+# A manual run (workflow_dispatch) only builds the packages, without a release.
+# Tests run once per platform in the "Tests" step, the build scripts skip them.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version fuer den Testbuild'
+        default: '1.0.0'
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Version pruefen
+        run: |
+          v="${VERSION#v}"
+          if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$VERSION' ungueltig. jpackage (Windows) akzeptiert nur Versionen wie 1.0.0, Tag also v1.0.0."
+            exit 1
+          fi
+          echo "Version $v"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Tests
+        run: mvn -B test
+      - name: WiX Toolset
+        shell: pwsh
+        run: |
+          if (Get-Command wix.exe -ErrorAction SilentlyContinue) { wix --version; exit 0 }
+          if (Get-Command candle.exe -ErrorAction SilentlyContinue) { Write-Host 'WiX 3 vorhanden'; exit 0 }
+          dotnet tool install --global wix --version 5.0.2
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+      - name: Installationspaket
+        shell: pwsh
+        run: ./packaging/build-installer.ps1 -Typ exe -Version $env:VERSION.TrimStart('v') -SkipTests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: target/installer/*
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Tests
+        run: mvn -B test
+      - name: fakeroot
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot
+      - name: Debian-Paket
+        run: packaging/build-installer.sh --skip-tests "${VERSION#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: target/installer/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Aether ${VERSION#v}" --generate-notes
